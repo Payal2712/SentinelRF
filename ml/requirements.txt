@@ -1,0 +1,7 @@
+# Machine Learning dependencies
+numpy>=1.26.0
+pandas>=2.2.0
+scikit-learn>=1.6.0
+joblib>=1.4.0
+pefile>=2024.8.26
+pytest>=8.0.0

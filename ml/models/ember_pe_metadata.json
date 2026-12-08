@@ -1,0 +1,150 @@
+{
+  "model_type": "CalibratedRandomForestClassifier (Isotonic)",
+  "applicable_file_types": [
+    "PE (.exe, .dll, .sys)"
+  ],
+  "dataset": {
+    "name": "EMBER 2018 v2 (Pre-extracted PE Static Features)",
+    "train_fit_samples": 35750,
+    "calibration_samples": 8250,
+    "validation_samples": 11000,
+    "holdout_test_samples": 20000,
+    "holdout_benign_count": 10000,
+    "holdout_malicious_count": 10000,
+    "zero_sha256_overlap_verified": true
+  },
+  "feature_count": 44,
+  "feature_columns": [
+    "file_size_bytes",
+    "overall_entropy",
+    "printable_ascii_ratio",
+    "null_byte_ratio",
+    "high_byte_ratio",
+    "high_entropy_window_ratio",
+    "low_entropy_window_ratio",
+    "num_strings",
+    "avg_string_length",
+    "string_entropy",
+    "mz_string_count",
+    "path_string_count",
+    "url_string_count",
+    "registry_string_count",
+    "vsize",
+    "vsize_to_size_ratio",
+    "has_debug",
+    "num_exports",
+    "num_imports",
+    "num_imported_dlls",
+    "has_relocations",
+    "has_resources",
+    "has_signature",
+    "has_tls",
+    "coff_timestamp",
+    "is_64bit",
+    "is_dll",
+    "sizeof_code",
+    "sizeof_headers",
+    "major_linker_version",
+    "num_coff_characteristics",
+    "num_dll_characteristics",
+    "num_sections",
+    "max_section_entropy",
+    "min_section_entropy",
+    "mean_section_entropy",
+    "num_executable_sections",
+    "num_writable_executable_sections",
+    "num_zero_raw_size_sections",
+    "max_section_vsize_ratio",
+    "has_standard_text_section",
+    "nonstandard_section_count",
+    "suspicious_api_count",
+    "has_dynamic_loading_apis"
+  ],
+  "tuned_thresholds": {
+    "suspicious_threshold": 0.48,
+    "high_risk_threshold": 0.82,
+    "critical_threshold": 0.94
+  },
+  "validation_metrics": {
+    "threshold": 0.48,
+    "accuracy": 0.9471,
+    "precision": 0.9486,
+    "recall": 0.9342,
+    "f1_score": 0.9414,
+    "roc_auc": 0.9882,
+    "brier_score": 0.0396,
+    "false_positive_rate": 0.0422,
+    "false_negative_rate": 0.0658,
+    "confusion_matrix": [
+      [
+        5747,
+        253
+      ],
+      [
+        329,
+        4671
+      ]
+    ]
+  },
+  "holdout_test_metrics": {
+    "threshold": 0.48,
+    "accuracy": 0.9211,
+    "precision": 0.9272,
+    "recall": 0.914,
+    "f1_score": 0.9205,
+    "roc_auc": 0.9791,
+    "brier_score": 0.0553,
+    "false_positive_rate": 0.0718,
+    "false_negative_rate": 0.086,
+    "confusion_matrix": [
+      [
+        9282,
+        718
+      ],
+      [
+        860,
+        9140
+      ]
+    ]
+  },
+  "holdout_high_risk_metrics": {
+    "threshold": 0.82,
+    "accuracy": 0.8887,
+    "precision": 0.9841,
+    "recall": 0.7902,
+    "f1_score": 0.8765,
+    "roc_auc": 0.9791,
+    "brier_score": 0.0553,
+    "false_positive_rate": 0.0128,
+    "false_negative_rate": 0.2098,
+    "confusion_matrix": [
+      [
+        9872,
+        128
+      ],
+      [
+        2098,
+        7902
+      ]
+    ]
+  },
+  "top_feature_importances": {
+    "is_dll": 0.0845,
+    "max_section_entropy": 0.0661,
+    "string_entropy": 0.0528,
+    "num_imports": 0.0433,
+    "coff_timestamp": 0.0433,
+    "avg_string_length": 0.0386,
+    "url_string_count": 0.0384,
+    "vsize_to_size_ratio": 0.0356,
+    "mz_string_count": 0.0336,
+    "high_entropy_window_ratio": 0.0321,
+    "sizeof_code": 0.031,
+    "overall_entropy": 0.0302,
+    "has_debug": 0.0275,
+    "mean_section_entropy": 0.0265,
+    "file_size_bytes": 0.0258
+  },
+  "evaluation_note": "Benchmark metrics reflect offline evaluation on EMBER 2018 temporal holdout PE features and do not guarantee 100% live detection of novel or non-PE threats.",
+  "trained_at_utc": "2026-12-07T08:36:19.387432+00:00"
+}

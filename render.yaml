@@ -1,0 +1,29 @@
+# Render Blueprint for Threat Protection Backend (Docker: FastAPI + ML + YARA + ClamAV)
+services:
+  - type: web
+    name: threat-protection-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_NAME
+        value: Threat Protection — AI-Powered Threat Protection System
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: QUARANTINE_STORAGE_BACKEND
+        value: mongodb
+      - key: AUTO_UPDATE_CLAMAV
+        value: "true"
+      - key: MONGODB_DB_NAME
+        value: threat_protection
+      - key: MONGODB_URI
+        sync: false
+      - key: QUARANTINE_ENCRYPTION_KEY
+        sync: false
+      - key: AUTH_SECRET_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

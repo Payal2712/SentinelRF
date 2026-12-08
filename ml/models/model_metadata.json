@@ -1,0 +1,45 @@
+{
+  "model_type": "RandomForestClassifier",
+  "prototype_disclaimer": "Educational prototype only (Random Forest trained on static tabular features). Not a production-grade antivirus engine.",
+  "dataset_source": "synthetic_features.csv",
+  "train_samples": 1600,
+  "test_samples": 400,
+  "feature_columns": [
+    "file_size_bytes",
+    "shannon_entropy",
+    "printable_ascii_ratio",
+    "null_byte_ratio",
+    "high_byte_ratio",
+    "unique_byte_count",
+    "header_mismatch",
+    "suspicious_string_count"
+  ],
+  "metrics": {
+    "accuracy": 0.9975,
+    "precision": 1.0,
+    "recall": 0.995,
+    "f1_score": 0.9975,
+    "roc_auc": 1.0,
+    "confusion_matrix": [
+      [
+        200,
+        0
+      ],
+      [
+        1,
+        199
+      ]
+    ]
+  },
+  "feature_importances": {
+    "suspicious_string_count": 0.4036,
+    "shannon_entropy": 0.1688,
+    "file_size_bytes": 0.0982,
+    "unique_byte_count": 0.0856,
+    "printable_ascii_ratio": 0.0729,
+    "header_mismatch": 0.0694,
+    "high_byte_ratio": 0.0618,
+    "null_byte_ratio": 0.0398
+  },
+  "trained_at_utc": "2026-12-05T08:36:03.257062+00:00"
+}

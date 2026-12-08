@@ -1,0 +1,45 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+
+# Runtime storage (quarantined files & temp uploads)
+storage/uploads_temp/*
+!storage/uploads_temp/.gitkeep
+storage/quarantine/*
+!storage/quarantine/.gitkeep
+storage/restored/*
+!storage/restored/.gitkeep
+
+# Frontend build outputs
+frontend/node_modules/
+frontend/dist/
+
+# OS / IDE metadata
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Additional security exclusions
+*.enc
+*.key
+*.pem
+*.p12
+*.log
+storage/analysis_copies/
+storage/quarantine/
+storage/restored/
+storage/uploads_temp/
+
+# Unused legacy model and local caches
+ml/models/random_forest_model.joblib
+.vite/
+**/.vite/
