@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import ipaddress
 import re
 import socket
@@ -533,14 +534,22 @@ class ScanService:
             chunks.append(chunk)
 
         source = scan_source if scan_source in {"upload", "windows_agent"} else "upload"
-        return self._run_static_scan_bytes(
-            data=b"".join(chunks),
-            original_filename=safe_filename,
-            scan_source=source,
-            owner_id=owner_id,
-            auto_quarantine=auto_quarantine,
-            confirm_scan_id=confirm_scan_id,
-        )
+        data = b"".join(chunks)
+        del chunks
+        data_size = len(data)
+        try:
+            return self._run_static_scan_bytes(
+                data=data,
+                original_filename=safe_filename,
+                scan_source=source,
+                owner_id=owner_id,
+                auto_quarantine=auto_quarantine,
+                confirm_scan_id=confirm_scan_id,
+            )
+        finally:
+            del data
+            if data_size >= 1_048_576:
+                gc.collect()
 
     def scan_local_safe_file(
         self,
@@ -606,6 +615,7 @@ class ScanService:
                     chunks.append(chunk)
 
                 data = b"".join(chunks)
+                del chunks
                 if not data:
                     raise EmptyFileError("Downloaded URL returned an empty (0-byte) response.")
 
@@ -677,14 +687,20 @@ class ScanService:
             final_url, content_disp, data_prefix=data[:1024]
         )
 
-        return self._run_static_scan_bytes(
-            data=data,
-            original_filename=downloaded_filename,
-            scan_source="url",
-            owner_id=owner_id,
-            http_content_type=http_content_type,
-            auto_quarantine=auto_quarantine,
-            confirm_scan_id=confirm_scan_id,
-            source_url=final_url,
-            url_resolution_note=resolution_note,
-        )
+        data_size = len(data)
+        try:
+            return self._run_static_scan_bytes(
+                data=data,
+                original_filename=downloaded_filename,
+                scan_source="url",
+                owner_id=owner_id,
+                http_content_type=http_content_type,
+                auto_quarantine=auto_quarantine,
+                confirm_scan_id=confirm_scan_id,
+                source_url=final_url,
+                url_resolution_note=resolution_note,
+            )
+        finally:
+            del data
+            if data_size >= 1_048_576:
+                gc.collect()

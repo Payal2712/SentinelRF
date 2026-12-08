@@ -6,10 +6,6 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from backend.app.services.analyzers.file_type_detector import detect_file_type
-from backend.app.services.analyzers.office_analyzer import analyze_office_document
-from backend.app.services.analyzers.pdf_analyzer import analyze_pdf
-from backend.app.services.analyzers.text_image_analyzer import analyze_image, analyze_text
-from backend.app.services.analyzers.zip_analyzer import analyze_zip
 from backend.app.services.ml_service import MLInferenceService
 from backend.app.services.signature_engine import SignatureEngine
 
@@ -104,14 +100,24 @@ class LayeredDetectionPipeline:
                 "thresholds": pe_out["thresholds"],
             }
         elif detected_type == "PDF":
+            from backend.app.services.analyzers.pdf_analyzer import analyze_pdf
+
             structural_result = analyze_pdf(data)
         elif detected_type in {"DOCX", "DOC"}:
+            from backend.app.services.analyzers.office_analyzer import analyze_office_document
+
             structural_result = analyze_office_document(data, expected_type=detected_type)
         elif detected_type == "ZIP":
+            from backend.app.services.analyzers.zip_analyzer import analyze_zip
+
             structural_result = analyze_zip(data)
         elif detected_type in {"PNG", "JPEG", "GIF"}:
+            from backend.app.services.analyzers.text_image_analyzer import analyze_image
+
             structural_result = analyze_image(data, detected_type=detected_type)
         elif detected_type == "TEXT":
+            from backend.app.services.analyzers.text_image_analyzer import analyze_text
+
             structural_result = analyze_text(data)
         else:
             structural_result = {

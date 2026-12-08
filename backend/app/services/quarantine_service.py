@@ -130,6 +130,8 @@ class QuarantineService:
         except Exception:
             self._remove_encrypted_blob(quarantine_id, encrypted_filename)
             raise
+        finally:
+            encrypted_blob = None  # release ciphertext buffer promptly for 512MB containers
 
         now = datetime.now(timezone.utc)
         record = {

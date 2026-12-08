@@ -17,6 +17,16 @@ services:
         value: mongodb
       - key: AUTO_UPDATE_CLAMAV
         value: "true"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: JOBLIB_MULTIPROCESSING
+        value: "0"
+      - key: WEB_CONCURRENCY
+        value: "1"
       - key: MONGODB_DB_NAME
         value: threat_protection
       - key: MONGODB_URI

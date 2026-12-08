@@ -281,6 +281,7 @@ class HealthResponse(BaseModel):
     app_name: str
     host_os: str
     ml_model_loaded: bool
+    ml_model_ready: bool = True
     database_connected: bool
     signature_engines: Optional[Dict[str, Any]] = None
     prototype_notice: str = ""

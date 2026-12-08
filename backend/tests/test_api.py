@@ -51,7 +51,8 @@ def test_health_and_empty_dashboard(tmp_path: Path) -> None:
         assert res.status_code == 200
         body = res.json()
         assert body["status"] == "ok"
-        assert body["ml_model_loaded"] is True
+        assert body["ml_model_loaded"] is False
+        assert body["ml_model_ready"] is True
         assert body["database_connected"] is True
 
         # Unauthenticated dashboard access must return 401
