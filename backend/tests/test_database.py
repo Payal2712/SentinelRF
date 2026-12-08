@@ -7,10 +7,13 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from pydantic import ValidationError
 
+from backend.app.core.config import Settings
 from backend.app.db.repository import (
     DatabaseUnavailableError,
     InMemoryRepository,
     MongoRepository,
+    _sanitize_mongo_uri,
+    _scrub_mongo_error,
 )
 from backend.app.schemas.models import LocalScanRequest, ScanRecord
 
@@ -111,3 +114,51 @@ def test_mongo_repository_unreachable_fails_cleanly() -> None:
     with pytest.raises(DatabaseUnavailableError):
         mongo.insert_scan(_make_scan("s1", "notes.txt", "Low", "Benign"))
     mongo.close()
+
+
+def test_mongo_uri_sanitization_and_atlas_tls_options(caplog, monkeypatch) -> None:
+    """Verify env quote trimming, credential redaction in logs, certifi tlsCAFile, and timeout."""
+    secret_pw = "SuperSecretAtlasPass123"
+    uri_with_quotes = f'  "mongodb+srv://atlasuser:{secret_pw}@cluster0.abcde.mongodb.net/?retryWrites=true"  '
+
+    s = Settings(
+        app_env="development",
+        mongodb_uri=uri_with_quotes,
+        mongodb_db_name=' "threat_protection" ',
+    )
+    assert s.mongodb_uri == f"mongodb+srv://atlasuser:{secret_pw}@cluster0.abcde.mongodb.net/?retryWrites=true"
+    assert s.mongodb_db_name == "threat_protection"
+
+    assert _sanitize_mongo_uri(s.mongodb_uri) == "mongodb+srv://cluster0.abcde.mongodb.net"
+    assert secret_pw not in _sanitize_mongo_uri(s.mongodb_uri)
+    assert "atlasuser" not in _sanitize_mongo_uri(s.mongodb_uri)
+
+    scrubbed = _scrub_mongo_error(RuntimeError(f"auth failed for mongodb+srv://atlasuser:{secret_pw}@cluster0.mongodb.net"))
+    assert secret_pw not in scrubbed
+    assert "<redacted>@" in scrubbed
+
+    captured_kwargs = {}
+
+    class _FakeClient:
+        def __init__(self, uri, **kwargs):
+            captured_kwargs["uri"] = uri
+            captured_kwargs.update(kwargs)
+            self.admin = type("Admin", (), {"command": lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("boom"))})()
+
+        def __getitem__(self, name):
+            return type("DB", (), {"__getitem__": lambda *a: None})()
+
+        def close(self):
+            pass
+
+    import backend.app.db.repository as repo_mod
+
+    monkeypatch.setattr(repo_mod, "MongoClient", _FakeClient)
+    with caplog.at_level("INFO"):
+        m = MongoRepository(uri=s.mongodb_uri, db_name=s.mongodb_db_name)
+    assert captured_kwargs["serverSelectionTimeoutMS"] == 15000
+    assert captured_kwargs["connectTimeoutMS"] == 15000
+    assert "tlsCAFile" in captured_kwargs
+    assert secret_pw not in caplog.text
+    assert "cluster0.abcde.mongodb.net" in caplog.text
+    m.close()

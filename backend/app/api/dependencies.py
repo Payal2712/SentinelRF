@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -56,9 +57,11 @@ def _seed_bootstrap_admin(settings: Settings, repo: ScanRepositoryProtocol) -> N
         )
     except DuplicateUserError:
         pass
-    except Exception:
-        # Avoid crashing startup if DB is temporarily offline during health checks.
-        pass
+    except Exception as exc:
+        # Avoid crashing startup if DB is temporarily offline during health checks, but log sanitized error.
+        logging.getLogger("uvicorn.error").warning(
+            "Bootstrap admin check deferred (%s)", type(exc).__name__
+        )
 
 
 def build_container(

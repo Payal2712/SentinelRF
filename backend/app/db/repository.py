@@ -2,14 +2,40 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Protocol, Tuple
+from urllib.parse import urlsplit
 
+import certifi
 import gridfs
 from pymongo import DESCENDING, MongoClient
 from pymongo.errors import DuplicateKeyError, PyMongoError
+
+_DB_LOGGER = logging.getLogger("uvicorn.error")
+_URI_CRED_RE = re.compile(r"(mongodb(?:\+srv)?://)([^/@\s]+)@", re.IGNORECASE)
+
+
+def _sanitize_mongo_uri(uri: str) -> str:
+    """Return only scheme and host without credentials or query parameters for safe logging."""
+    cleaned = (uri or "").strip()
+    if not cleaned:
+        return "<empty>"
+    try:
+        parsed = urlsplit(cleaned)
+        host = parsed.hostname or "<unknown-host>"
+        port_part = f":{parsed.port}" if parsed.port else ""
+        return f"{parsed.scheme or 'mongodb'}://{host}{port_part}"
+    except Exception:
+        return "<unparseable-uri>"
+
+
+def _scrub_mongo_error(exc: Exception) -> str:
+    """Format driver exception safely without exposing any embedded credentials."""
+    msg = _URI_CRED_RE.sub(r"\1<redacted>@", str(exc))
+    return f"{type(exc).__name__}: {msg}"
 
 
 class DatabaseUnavailableError(RuntimeError):
@@ -210,24 +236,57 @@ class MongoRepository:
         self,
         uri: str,
         db_name: str,
-        server_selection_timeout_ms: int = 5000,
+        server_selection_timeout_ms: int = 15000,
     ) -> None:
-        self._client: MongoClient = MongoClient(
-            uri,
-            serverSelectionTimeoutMS=server_selection_timeout_ms,
-            tz_aware=True,
-        )
-        self._db = self._client[db_name]
-        self._users = self._db["users"]
-        self._scans = self._db["scan_history"]
-        self._quarantine = self._db["quarantine_vault"]
-        self._analysis_copies = self._db["analysis_copies"]
-        self._fs = gridfs.GridFSBucket(self._db, bucket_name="quarantine_blobs")
-        self._analysis_fs = gridfs.GridFSBucket(self._db, bucket_name="analysis_blobs")
+        cleaned_uri = (uri or "").strip()
+        cleaned_db = (db_name or "threat_protection").strip() or "threat_protection"
+        self._sanitized_target = _sanitize_mongo_uri(cleaned_uri)
+        self._db_name = cleaned_db
+        self._init_error: str | None = None
         self._indexes_ensured = False
+
+        uri_lower = cleaned_uri.lower()
+        client_kwargs: Dict[str, Any] = {
+            "serverSelectionTimeoutMS": server_selection_timeout_ms,
+            "connectTimeoutMS": server_selection_timeout_ms,
+            "socketTimeoutMS": max(server_selection_timeout_ms, 20000),
+            "tz_aware": True,
+        }
+        if uri_lower.startswith("mongodb+srv://") or "tls=true" in uri_lower or "ssl=true" in uri_lower:
+            client_kwargs["tlsCAFile"] = certifi.where()
+
+        try:
+            self._client: Optional[MongoClient] = MongoClient(cleaned_uri, **client_kwargs)
+            self._db = self._client[cleaned_db]
+            self._users = self._db["users"]
+            self._scans = self._db["scan_history"]
+            self._quarantine = self._db["quarantine_vault"]
+            self._analysis_copies = self._db["analysis_copies"]
+            self._fs = gridfs.GridFSBucket(self._db, bucket_name="quarantine_blobs")
+            self._analysis_fs = gridfs.GridFSBucket(self._db, bucket_name="analysis_blobs")
+            _DB_LOGGER.info(
+                "MongoDB client initialized for %s (db=%s, timeout_ms=%d)",
+                self._sanitized_target,
+                cleaned_db,
+                server_selection_timeout_ms,
+            )
+        except Exception as exc:
+            self._client = None
+            self._db = None
+            self._init_error = _scrub_mongo_error(exc)
+            _DB_LOGGER.error(
+                "MongoDB client initialization failed for %s (db=%s): %s",
+                self._sanitized_target,
+                cleaned_db,
+                self._init_error,
+            )
 
     def ensure_indexes(self) -> None:
         """Create indexes safely when MongoDB is reachable."""
+        if self._client is None:
+            raise DatabaseUnavailableError(
+                f"MongoDB client not initialized: {self._init_error or 'invalid configuration'}"
+            )
         if self._indexes_ensured:
             return
         try:
@@ -253,15 +312,38 @@ class MongoRepository:
             raise DatabaseUnavailableError(f"Failed to initialize MongoDB indexes: {exc}") from exc
 
     def ping(self) -> bool:
+        if self._client is None:
+            _DB_LOGGER.warning(
+                "MongoDB ping skipped; client unavailable for %s (%s)",
+                self._sanitized_target,
+                self._init_error,
+            )
+            return False
         try:
             self._client.admin.command("ping")
-            self.ensure_indexes()
-            return True
-        except (PyMongoError, DatabaseUnavailableError):
+        except PyMongoError as exc:
+            _DB_LOGGER.warning(
+                "MongoDB ping failed for %s (db=%s): %s",
+                self._sanitized_target,
+                self._db_name,
+                _scrub_mongo_error(exc),
+            )
             return False
 
+        try:
+            self.ensure_indexes()
+        except (PyMongoError, DatabaseUnavailableError) as exc:
+            _DB_LOGGER.warning(
+                "MongoDB connected to %s (db=%s), but index setup warned: %s",
+                self._sanitized_target,
+                self._db_name,
+                _scrub_mongo_error(exc),
+            )
+        return True
+
     def close(self) -> None:
-        self._client.close()
+        if self._client is not None:
+            self._client.close()
 
     # ---- Users ----
     def create_user(self, record: Dict[str, Any]) -> Dict[str, Any]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import platform
 import secrets
 from functools import lru_cache
@@ -13,6 +14,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 _PLACEHOLDER_KEY_PREFIXES = ("replace-with-", "changeme", "your-")
+_CONFIG_LOGGER = logging.getLogger("uvicorn.error")
+
+
+def _clean_env_str(value: str) -> str:
+    """Strip whitespace and accidental matching wrapping quotes from pasted env vars."""
+    cleaned = (value or "").strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {'"', "'"}:
+        cleaned = cleaned[1:-1].strip()
+    return cleaned
 
 
 class Settings(BaseSettings):
@@ -66,12 +76,18 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _enforce_environment_security(self) -> "Settings":
         env = self.app_env.strip().lower()
-        key = self.quarantine_encryption_key.strip()
-        auth_key = self.auth_secret_key.strip()
+        key = _clean_env_str(self.quarantine_encryption_key)
+        auth_key = _clean_env_str(self.auth_secret_key)
+        self.mongodb_uri = _clean_env_str(self.mongodb_uri)
+        self.mongodb_db_name = _clean_env_str(self.mongodb_db_name) or "threat_protection"
 
         if env == "production":
             # Never allow debug mode in production.
             self.debug = False
+            if not self.mongodb_uri or "localhost" in self.mongodb_uri.lower() or "127.0.0.1" in self.mongodb_uri:
+                _CONFIG_LOGGER.warning(
+                    "MONGODB_URI is empty or targets localhost in production; Atlas connection will fail."
+                )
             if not key or key.lower().startswith(_PLACEHOLDER_KEY_PREFIXES):
                 raise ValueError(
                     "QUARANTINE_ENCRYPTION_KEY must be set to a valid 32-byte key in production."
