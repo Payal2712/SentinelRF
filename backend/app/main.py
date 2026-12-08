@@ -154,12 +154,19 @@ def create_app(
         RateLimiterMiddleware,
         max_requests_per_minute=active_settings.rate_limit_per_minute,
     )
+    # Outermost middleware: intercepts preflight OPTIONS and attaches CORS headers before routes/rate limiter.
     fastapi_app.add_middleware(
         CORSMiddleware,
         allow_origins=active_settings.cors_origins_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Accept",
+            "Origin",
+            "X-Requested-With",
+        ],
     )
 
     _register_exception_handlers(fastapi_app)

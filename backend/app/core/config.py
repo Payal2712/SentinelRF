@@ -70,8 +70,8 @@ class Settings(BaseSettings):
     ml_model_path: Path = PROJECT_ROOT / "ml" / "models" / "ember_pe_rf_model.joblib"
     ml_metadata_path: Path = PROJECT_ROOT / "ml" / "models" / "ember_pe_metadata.json"
 
-    # CORS origins for React Vite dev server and deployed Vercel/Netlify domain(s)
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # CORS origins for React Vite dev server and deployed Vercel domain(s)
+    cors_origins: str = "https://sentinel-rf.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
 
     @model_validator(mode="after")
     def _enforce_environment_security(self) -> "Settings":
@@ -80,6 +80,7 @@ class Settings(BaseSettings):
         auth_key = _clean_env_str(self.auth_secret_key)
         self.mongodb_uri = _clean_env_str(self.mongodb_uri)
         self.mongodb_db_name = _clean_env_str(self.mongodb_db_name) or "threat_protection"
+        self.cors_origins = _clean_env_str(self.cors_origins)
 
         if env == "production":
             # Never allow debug mode in production.
@@ -126,7 +127,23 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> List[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins: List[str] = []
+        for raw in self.cors_origins.split(","):
+            cleaned = _clean_env_str(raw).rstrip("/")
+            if not cleaned:
+                continue
+            if cleaned == "*":
+                _CONFIG_LOGGER.warning(
+                    "Ignoring wildcard '*' in CORS_ORIGINS because credentialed CORS requires explicit origins."
+                )
+                continue
+            if cleaned not in origins:
+                origins.append(cleaned)
+
+        # Always permit the deployed SentinelRF production frontend origin explicitly.
+        if "https://sentinel-rf.vercel.app" not in origins:
+            origins.insert(0, "https://sentinel-rf.vercel.app")
+        return origins
 
     def ensure_runtime_directories(self) -> None:
         """Create required storage directories safely if they do not exist."""

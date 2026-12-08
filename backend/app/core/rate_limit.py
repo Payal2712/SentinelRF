@@ -22,7 +22,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         self._lock = threading.Lock()
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path == "/api/health" or self._limit <= 0:
+        if request.method == "OPTIONS" or request.url.path == "/api/health" or self._limit <= 0:
             return await call_next(request)
 
         forwarded = request.headers.get("x-forwarded-for")
